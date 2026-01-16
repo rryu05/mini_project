@@ -1,0 +1,6 @@
+Error 01: input file not found or not accessible
+Error 02: invalid csv file format
+Error 03:  invalid command
+Error 04: data is missing at line X
+Error 05: data is duplicated at line X and Y
+Error 06: input file is too largeError: cannot create output files

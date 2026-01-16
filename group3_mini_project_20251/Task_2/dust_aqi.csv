@@ -1,0 +1,6 @@
+id,time,value,aqi,pollution
+1,2024:10:28 23:00:00,161.1,211,Very unhealthy
+2,2024:10:29 00:00:00,143.4,196,Unhealthy
+3,2024:10:29 01:00:00,146.1,198,Unhealthy
+4,2024:10:29 02:00:00,154.0,204,Very unhealthy
+5,2024:10:29 03:00:00,157.3,207,Very unhealthy
