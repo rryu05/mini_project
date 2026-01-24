@@ -1,106 +1,142 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 #include <math.h>
 
+#define MAX_LINE 256
+#define MAX_DATA 10000
+
+/* ---------- LOG ---------- */
+void log_error(const char *msg)
+{
+    FILE *log = fopen("task2.log", "a");
+    if (log) {
+        fprintf(log, "%s\n", msg);
+        fclose(log);
+    }
+}
+
+/* ---------- AQI TABLE ---------- */
 typedef struct {
-    double c_low;
-    double c_high;
-    int i_low;
-    int i_high;
+    double c_low, c_high;
+    int i_low, i_high;
     char level[30];
 } AQIRange;
 
 AQIRange aqi_table[] = {
-    {0.0, 12.0, 0, 50, "Good"},
-    {12.0, 35.5, 50, 100, "Moderate"},
-    {35.5, 55.5, 100, 150, "Slightly unhealthy"},
-    {55.5, 150.5, 150, 200, "Unhealthy"},
+    {0.0,   12.0,   0,   50,  "Good"},
+    {12.0,  35.5,  50,  100, "Moderate"},
+    {35.5,  55.5,  100, 150, "Slightly unhealthy"},
+    {55.5,  150.5, 150, 200, "Unhealthy"},
     {150.5, 250.5, 200, 300, "Very unhealthy"},
     {250.5, 350.5, 300, 400, "Hazardous"},
     {350.5, 550.5, 400, 500, "Extremely hazardous"}
 };
 
-int calculate_aqi(double c, char *pollution_out) {
-    int table_size = sizeof(aqi_table) / sizeof(aqi_table[0]);
-        
-    for (int i = 0; i < table_size; i++) {
+int aqi_calculate(double c, char *pollution)
+{
+    int n = sizeof(aqi_table) / sizeof(aqi_table[0]);
+    for (int i = 0; i < n; i++) {
         if (c >= aqi_table[i].c_low && c < aqi_table[i].c_high) {
-            double slope = (double)(aqi_table[i].i_high - aqi_table[i].i_low) / 
-                           (aqi_table[i].c_high - aqi_table[i].c_low);
-            double result = slope * (c - aqi_table[i].c_low) + aqi_table[i].i_low;
-            
-            strcpy(pollution_out, aqi_table[i].level);
-            return (int)round(result);
+            double aqi =
+                (aqi_table[i].i_high - aqi_table[i].i_low) *
+                (c - aqi_table[i].c_low) /
+                (aqi_table[i].c_high - aqi_table[i].c_low)
+                + aqi_table[i].i_low;
+
+            strcpy(pollution, aqi_table[i].level);
+            return (int)round(aqi);
         }
     }
-    
-    if (c >= 550.5) {
-        strcpy(pollution_out, "Extremely hazardous");
-        return 500; 
-    }
-
-    strcpy(pollution_out, "Unknown");
+    strcpy(pollution, "Unknown");
     return -1;
 }
 
+/* ---------- MAIN ---------- */
+int main(int argc, char *argv[])
+{
+    FILE *fin, *fout;
+    char line[MAX_LINE];
 
-double get_random_dust_value() {
-    return 5.0 + ((double)rand() / RAND_MAX) * 295.0;
-}
-
-int main() {
-    srand(time(NULL));
-
-    FILE *fp = fopen("dust_aqi.csv", "w");
-    if (fp == NULL) {
-        printf("Lỗi: Không thể tạo file dust_aqi.csv\n");
+    /* Error 03 */
+    if (argc != 1 && argc != 2) {
+        log_error("Error 03: invalid command");
         return 1;
     }
-    fprintf(fp, "id,time,value,aqi,pollution\n");
-    printf("Dang xu ly du lieu va ghi vao file dust_aqi.csv...\n");
-    
-    struct tm start_time = {0};
-    start_time.tm_year = 2024 - 1900; 
-    start_time.tm_mon = 9;            
-    start_time.tm_mday = 28;
-    start_time.tm_hour = 23;
-    start_time.tm_min = 0;
-    start_time.tm_sec = 0;
-    
-    time_t current_epoch = mktime(&start_time);
-    
-    int row_id = 1;
-    
-    for (int h = 0; h < 5; h++) {
-        double sum_dust = 0;
-        int count = 60; 
-        
-        for (int m = 0; m < count; m++) {
-            sum_dust += get_random_dust_value();
-        }
-        
-        double avg_dust = sum_dust / count;
-        
-        char pollution_level[30];
-        int aqi_val = calculate_aqi(avg_dust, pollution_level);
-        
-        char time_str[30];
-        struct tm *t_info = localtime(&current_epoch);
-        strftime(time_str, 30, "%Y:%m:%d %H:00:00", t_info);
-        fprintf(fp, "%d,%s,%.1f,%d,%s\n", 
-                row_id, time_str, avg_dust, aqi_val, pollution_level);
-        
-        printf("Record %d: %s | Val: %.1f | AQI: %d | Level: %s\n", 
-               row_id, time_str, avg_dust, aqi_val, pollution_level);
-               
-        current_epoch += 3600; 
-        row_id++;
+
+    const char *filename = (argc == 2) ? argv[1] : "dust_sensor.csv";
+
+    /* Error 01 */
+    fin = fopen(filename, "r");
+    if (!fin) {
+        log_error("Error 01: input file not found or not accessible");
+        return 1;
     }
 
-    fclose(fp);
-    printf("\nHoan tat! File 'dust_aqi.csv' da duoc tao.\n");
+    /* Error 02 */
+    if (!fgets(line, MAX_LINE, fin) ||
+        strncmp(line, "id,time,value", 13) != 0) {
+        log_error("Error 02: invalid csv file format");
+        fclose(fin);
+        return 1;
+    }
 
+    fout = fopen("dust_aqi.csv", "w");
+    fprintf(fout, "id,time,value,aqi,pollution\n");
+
+    int id_list[MAX_DATA];
+    char time_list[MAX_DATA][32];
+    int stored = 0;
+    int line_number = 0;
+
+    while (fgets(line, MAX_LINE, fin)) {
+        int id;
+        char time[32];
+        double value;
+
+        line_number++;
+
+        /* Error 06 */
+        if (line_number > MAX_DATA) {
+            log_error("Error 06: input file is too large");
+            break;
+        }
+
+        /* Error 04 */
+        if (sscanf(line, "%d,%31[^,],%lf", &id, time, &value) != 3 || id <= 0) {
+            char err[64];
+            sprintf(err, "Error 04: data is missing at line %d", line_number);
+            log_error(err);
+            continue;
+        }
+
+        /* Error 05 */
+        int dup = 0;
+        for (int i = 0; i < stored; i++) {
+            if (id == id_list[i] && strcmp(time, time_list[i]) == 0) {
+                char err[80];
+                sprintf(err,
+                        "Error 05: data is duplicated at line %d and %d",
+                        i + 1, line_number);
+                log_error(err);
+                dup = 1;
+                break;
+            }
+        }
+        if (dup) continue;
+
+        id_list[stored] = id;
+        strcpy(time_list[stored], time);
+        stored++;
+
+        char pollution[30];
+        int aqi = aqi_calculate(value, pollution);
+
+        fprintf(fout, "%d,%s,%.1f,%d,%s\n",
+                id, time, value, aqi, pollution);
+    }
+
+    fclose(fin);
+    fclose(fout);
     return 0;
 }
